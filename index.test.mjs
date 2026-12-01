@@ -43,7 +43,7 @@ test('isLoopbackApiUrl distinguishes local servers from remote endpoints', () =>
   assert.equal(isLoopbackApiUrl('https://openrouter.ai/api/v1'), false)
 })
 
-test('cjkWidth and sanitizeAndClampTitle strip wrappers, think blocks, and dangling particles', () => {
+test('cjkWidth and sanitizeAndClampTitle strip wrappers, think blocks, DSML tool markup, and dangling particles', () => {
   assert.equal(cjkWidth('Fix PR #42'), 5)
   assert.equal(
     sanitizeAndClampTitle('<think>reasoning</think>\nTitle: "Fix OAuth callback redirect."', 14),
@@ -55,22 +55,26 @@ test('cjkWidth and sanitizeAndClampTitle strip wrappers, think blocks, and dangl
   )
   assert.equal(sanitizeAndClampTitle('タイトル：タブ自動命名の実装。', 14), 'タブ自動命名の実装')
   assert.equal(sanitizeAndClampTitle('<think>unclosed', 14), null)
+  assert.equal(sanitizeAndClampTitle('<｜DSML｜function_calls><｜DSML｜invoke name="read">', 14), null)
+  assert.equal(sanitizeAndClampTitle('< | DSML | calls>', 14), null)
+  assert.equal(sanitizeAndClampTitle('<tool_call>{"name":"read"}</tool_call>', 14), null)
+  assert.equal(sanitizeAndClampTitle('{"title":"foo"}', 14), null)
 })
 
-test('collectConversationPrompts keeps earlier title and assistant summary when read window is limited', () => {
-  const entries = [
-    { kind: 'tool', name: 'execute' },
-    { kind: 'message', role: 'assistant', text: 'Implemented OAuth PKCE callback handler and added tests.' },
-    { kind: 'message', role: 'user', text: 'looks good, ship it' }
-  ]
-  const res = collectConversationPrompts(entries, {
-    limited: true,
-    currentTitle: 'Add OAuth PKCE flow to login handler'
-  })
-  assert.equal(res.userMessageCount, 1)
-  assert.match(res.text, /Earlier title context: Add OAuth PKCE/)
-  assert.match(res.text, /Assistant summary context:/)
-  assert.match(res.text, /looks good, ship it/)
+test('collectConversationPrompts includes last 10 user messages and latest assistant reply', () => {
+  const entries = []
+  for (let i = 1; i <= 12; i += 1) {
+    entries.push({ kind: 'message', role: 'user', text: `User turn ${i}` })
+    entries.push({ kind: 'message', role: 'assistant', text: `Assistant reply ${i}` })
+  }
+  const res = collectConversationPrompts(entries)
+  assert.equal(res.userMessageCount, 12)
+  assert.equal(res.text.includes('User turn 1\n'), false)
+  assert.equal(res.text.includes('User turn 2\n'), false)
+  assert.match(res.text, /1\. User turn 3/)
+  assert.match(res.text, /10\. User turn 12/)
+  assert.equal(res.text.includes('Assistant reply 11'), false)
+  assert.match(res.text, /Latest assistant reply:\nAssistant reply 12/)
 })
 
 test('looksLikeRawPromptTitle detects raw truncations while protecting manual titles', () => {
@@ -112,7 +116,8 @@ test('fetchAvailableModels fetches /models with Bearer auth and sorts routing gr
   )
 })
 
-test('generateTitleWithOpenAI sends standard OpenAI payload without non-standard fields', async () => {
+test('generateTitleWithOpenAI retries once when model emits DSML tool-call markup', async () => {
+  let calls = 0
   let capturedBody = null
   const title = await generateTitleWithOpenAI({
     apiBaseUrl: 'https://api.openai.com/v1',
@@ -120,7 +125,16 @@ test('generateTitleWithOpenAI sends standard OpenAI payload without non-standard
     model: 'gpt-4o-mini',
     promptsText: 'Refactor websocket reconnect timer',
     fetchImpl: async (_url, init) => {
+      calls += 1
       capturedBody = JSON.parse(init.body)
+      if (calls === 1) {
+        return {
+          ok: true,
+          json: async () => ({
+            choices: [{ finish_reason: 'stop', message: { content: '<｜DSML｜function_calls>' } }]
+          })
+        }
+      }
       return {
         ok: true,
         json: async () => ({
@@ -129,6 +143,7 @@ test('generateTitleWithOpenAI sends standard OpenAI payload without non-standard
       }
     }
   })
+  assert.equal(calls, 2)
   assert.equal(capturedBody.model, 'gpt-4o-mini')
   assert.equal(capturedBody.max_tokens, 1024)
   assert.equal('reasoning_effort' in capturedBody, false)

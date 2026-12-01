@@ -6,8 +6,8 @@ An Orca plugin (Manifest v2) that names new chat tabs on their first message, le
 
 - **First-message auto-title**: Automatically replaces raw truncated first-prompt titles once when a new chat starts. Skips multi-turn conversations and never overwrites manually edited titles.
 - **Manual rename with priority hierarchy**:
-  1. One-click **Rename Active Tab** (sidebar primary action, status bar button, command palette, or `Mod+Shift+Alt+R`).
-  2. Per-tab **AI Rename** across the current workspace.
+  1. One-click **Rename Active Tab** (sidebar primary action, status bar button, command palette, or `Mod+Shift+Alt+R`), summarized from the last 10 user messages and the latest assistant reply.
+  2. Per-tab **AI Rename** across the current workspace (non-blocking — switch tabs and rename the next tab immediately without waiting).
   3. Collapsible batch rename for the current workspace or all workspaces (with double-click confirmation).
 - **One-click Undo**: Restore the previous title from the top bar, inline on a recently renamed tab, from the **Recent Renames** history list, or via the `Undo Last AI Tab Rename` command.
 - **Live model picker**: Loads available models directly from your configured OpenAI-compatible `/v1/models` endpoint (OpenAI, OpenRouter, Ollama, LM Studio, or any custom OpenAI-compatible server).

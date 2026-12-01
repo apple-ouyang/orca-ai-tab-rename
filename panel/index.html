@@ -832,13 +832,15 @@
             window.orca.plugin
               .request(
                 'session.rename',
-                { sessionId: item.orcaSessionId, model: modelSelect.value || undefined },
-                { timeoutMs: 45000 }
+                {
+                  sessionId: item.orcaSessionId,
+                  model: modelSelect.value || undefined,
+                  async: true
+                },
+                { timeoutMs: 15000 }
               )
               .catch(function (err) {
                 setError(err && err.message ? err.message : String(err))
-              })
-              .finally(function () {
                 fetchState(false)
               })
           })
@@ -1015,21 +1017,39 @@
           }
         }
 
-        function fetchState(force) {
-          refreshBtn.disabled = true
+        var livePollInFlight = false
+        var lastHoverRefreshAt = 0
+
+        function fetchState(force, refreshModels) {
+          if (force) refreshBtn.disabled = true
           var method = force ? 'state.refresh' : 'state.get'
+          var params = {
+            locale: hostLocaleTag(),
+            refreshModels: refreshModels !== false
+          }
           window.orca.plugin
-            .request(method, { locale: hostLocaleTag() }, { timeoutMs: 15000 })
+            .request(method, params, { timeoutMs: 15000 })
             .then(render, function (err) {
               setError(err && err.message ? err.message : String(err))
             })
             .finally(function () {
-              refreshBtn.disabled = false
+              if (force) refreshBtn.disabled = false
+            })
+        }
+
+        function lightRefresh() {
+          if (document.hidden || livePollInFlight) return
+          livePollInFlight = true
+          window.orca.plugin
+            .request('state.refresh', { locale: hostLocaleTag(), refreshModels: false }, { timeoutMs: 8000 })
+            .then(render, function () {})
+            .finally(function () {
+              livePollInFlight = false
             })
         }
 
         refreshBtn.addEventListener('click', function () {
-          fetchState(true)
+          fetchState(true, true)
         })
 
         modelSelect.addEventListener('change', function () {
@@ -1048,18 +1068,21 @@
         })
 
         renameActiveBtn.addEventListener('click', function () {
+          var targetId = snapshot && snapshot.activeTab ? snapshot.activeTab.orcaSessionId : undefined
           renameActiveBtn.disabled = true
           renameActiveBtn.textContent = tr('renamingActive')
           window.orca.plugin
             .request(
               'session.renameActive',
-              { model: modelSelect.value || undefined },
-              { timeoutMs: 45000 }
+              {
+                sessionId: targetId,
+                model: modelSelect.value || undefined,
+                async: true
+              },
+              { timeoutMs: 15000 }
             )
             .catch(function (err) {
               setError(err && err.message ? err.message : String(err))
-            })
-            .finally(function () {
               fetchState(false)
             })
         })
@@ -1197,7 +1220,29 @@
           render(data)
         })
 
-        fetchState(true)
+        window.addEventListener('focus', function () {
+          lightRefresh()
+        })
+
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) {
+            lightRefresh()
+          }
+        })
+
+        document.body.addEventListener('mouseenter', function () {
+          var now = Date.now()
+          if (now - lastHoverRefreshAt >= 400) {
+            lastHoverRefreshAt = now
+            lightRefresh()
+          }
+        })
+
+        setInterval(function () {
+          lightRefresh()
+        }, 2000)
+
+        fetchState(true, true)
       })()
     </script>
   </body>

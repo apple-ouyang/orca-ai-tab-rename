@@ -410,7 +410,7 @@ export function createAiTabRenameController(orca, options = {}) {
       lastError = error instanceof Error ? error.message : String(error)
     }
 
-    if (refreshModels || availableModels.length === 0) {
+    if (refreshModels || (availableModels.length === 0 && modelsFetchedAt === 0)) {
       await loadAvailableModels({ force: refreshModels })
     }
 
@@ -844,7 +844,10 @@ export function createAiTabRenameController(orca, options = {}) {
       return buildSnapshot()
     })
     orca.panels?.handle?.('state.refresh', async (params) =>
-      refreshState({ refreshModels: true, locale: params?.locale ?? null })
+      refreshState({
+        refreshModels: params?.refreshModels !== false,
+        locale: params?.locale ?? null
+      })
     )
     orca.panels?.handle?.('models.list', async () => {
       await loadConfig()
@@ -855,16 +858,50 @@ export function createAiTabRenameController(orca, options = {}) {
     orca.panels?.handle?.('settings.setApiConfig', async (params) => setApiConfig(params ?? {}))
     orca.panels?.handle?.('settings.toggleAuto', async () => toggleAutoTitle())
     orca.panels?.handle?.('session.rename', async (params) => {
-      const res = await renameSessionById(params?.sessionId, {
+      const sessionId = params?.sessionId
+      if (params?.async) {
+        void renameSessionById(sessionId, {
+          mode: 'manual',
+          silent: false,
+          modelOverride: params?.model ?? null
+        })
+          .then(() => refreshState({ refreshModels: false }))
+          .catch(() => {})
+        return { accepted: true, sessionId }
+      }
+      const res = await renameSessionById(sessionId, {
         mode: 'manual',
         silent: false,
         modelOverride: params?.model ?? null
       })
-      await refreshState()
+      await refreshState({ refreshModels: false })
       return res
     })
     orca.panels?.handle?.('session.renameActive', async (params) => {
-      return renameActiveSession({ modelOverride: params?.model ?? null })
+      await refreshState({ refreshModels: false })
+      const snap = buildSnapshot()
+      const targetId = params?.sessionId || snap.activeTab?.orcaSessionId
+      if (!targetId) {
+        await notify(msg('notifyAutoTitle'), msg('notifyNoActiveSession'))
+        return { ok: false, reason: 'no-active-session' }
+      }
+      if (params?.async) {
+        void renameSessionById(targetId, {
+          mode: 'manual',
+          silent: false,
+          modelOverride: params?.model ?? null
+        })
+          .then(() => refreshState({ refreshModels: false }))
+          .catch(() => {})
+        return { accepted: true, sessionId: targetId }
+      }
+      const res = await renameSessionById(targetId, {
+        mode: 'manual',
+        silent: false,
+        modelOverride: params?.model ?? null
+      })
+      await refreshState({ refreshModels: false })
+      return res
     })
     orca.panels?.handle?.('session.undo', async (params) => {
       const res = await undoRename({

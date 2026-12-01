@@ -1068,14 +1068,12 @@
         })
 
         renameActiveBtn.addEventListener('click', function () {
-          var targetId = snapshot && snapshot.activeTab ? snapshot.activeTab.orcaSessionId : undefined
           renameActiveBtn.disabled = true
           renameActiveBtn.textContent = tr('renamingActive')
           window.orca.plugin
             .request(
               'session.renameActive',
               {
-                sessionId: targetId,
                 model: modelSelect.value || undefined,
                 async: true
               },
@@ -1240,7 +1238,7 @@
 
         setInterval(function () {
           lightRefresh()
-        }, 2000)
+        }, 1000)
 
         fetchState(true, true)
       })()

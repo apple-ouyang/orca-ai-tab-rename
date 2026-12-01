@@ -1,3 +1,4 @@
+import { readActiveTabSelection } from './active-tab.mjs'
 import { resolveLocale, t } from './i18n.mjs'
 import { createOrcaCliClient } from './orca-cli.mjs'
 import {
@@ -54,12 +55,24 @@ function isLikelyTruncatedOrRawHeuristic(title) {
   return false
 }
 
-function sortSessions(sessions, activeSessionIds) {
+function sortSessions(sessions, activeSessionIds, activeTabSessionId = null, lastFocusedBySessionId = null) {
   return [...sessions].sort((a, b) => {
+    const aSelected = activeTabSessionId && a.orcaSessionId === activeTabSessionId ? 1 : 0
+    const bSelected = activeTabSessionId && b.orcaSessionId === activeTabSessionId ? 1 : 0
+    if (aSelected !== bSelected) {
+      return bSelected - aSelected
+    }
     const aFocused = a.orcaSessionId && activeSessionIds.has(a.orcaSessionId) ? 1 : 0
     const bFocused = b.orcaSessionId && activeSessionIds.has(b.orcaSessionId) ? 1 : 0
     if (aFocused !== bFocused) {
       return bFocused - aFocused
+    }
+    if (aFocused && bFocused && lastFocusedBySessionId) {
+      const aFocusTs = lastFocusedBySessionId.get(a.orcaSessionId) ?? 0
+      const bFocusTs = lastFocusedBySessionId.get(b.orcaSessionId) ?? 0
+      if (aFocusTs !== bFocusTs) {
+        return bFocusTs - aFocusTs
+      }
     }
     return (b.updatedAt ?? 0) - (a.updatedAt ?? 0)
   })
@@ -69,6 +82,7 @@ export function createAiTabRenameController(orca, options = {}) {
   const cli = options.cli ?? createOrcaCliClient(options.cliOptions)
   const generateTitleFn = options.generateTitle ?? generateTitleWithOpenAI
   const fetchModelsFn = options.fetchModels ?? fetchAvailableModels
+  const readActiveTabFn = options.readActiveTab ?? readActiveTabSelection
   const setIntervalFn = options.setInterval ?? setInterval
   const clearIntervalFn = options.clearInterval ?? clearInterval
   const setTimeoutFn = options.setTimeout ?? setTimeout
@@ -93,6 +107,8 @@ export function createAiTabRenameController(orca, options = {}) {
   let hasApiKey = false
   let sessions = []
   let activeSessionIds = new Set()
+  let activeTabSessionId = null
+  let lastFocusedBySessionId = new Map()
   let focusedWorkspaceId = null
   let focusedWorkspaceName = null
   let availableModels = []
@@ -302,7 +318,12 @@ export function createAiTabRenameController(orca, options = {}) {
         undoBySession.set(rec.sessionId, rec)
       }
     }
-    const enriched = sortSessions(sessions, activeSessionIds).map((item) => {
+    const enriched = sortSessions(
+      sessions,
+      activeSessionIds,
+      activeTabSessionId,
+      lastFocusedBySessionId
+    ).map((item) => {
       const undoRec = item.orcaSessionId ? undoBySession.get(item.orcaSessionId) ?? null : null
       return {
         orcaSessionId: item.orcaSessionId ?? null,
@@ -316,6 +337,7 @@ export function createAiTabRenameController(orca, options = {}) {
         title: item.title ?? '',
         updatedAt: item.updatedAt ?? 0,
         inFocusedWorkspace: Boolean(item.orcaSessionId && activeSessionIds.has(item.orcaSessionId)),
+        isActiveTab: Boolean(activeTabSessionId && item.orcaSessionId === activeTabSessionId),
         renaming: Boolean(item.orcaSessionId && inFlightIds.has(item.orcaSessionId)),
         autoProcessed: Boolean(item.orcaSessionId && autoSet.has(item.orcaSessionId)),
         looksRaw: isLikelyTruncatedOrRawHeuristic(item.title),
@@ -324,7 +346,11 @@ export function createAiTabRenameController(orca, options = {}) {
         undoOldTitle: undoRec?.oldTitle ?? null
       }
     })
-    const activeTab = enriched.find((item) => item.inFocusedWorkspace) ?? enriched[0] ?? null
+    const activeTab =
+      enriched.find((item) => item.isActiveTab) ??
+      enriched.find((item) => item.inFocusedWorkspace) ??
+      enriched[0] ??
+      null
     const latestUndoable =
       persisted.recentRenames.find((rec) => rec && !rec.undone && Boolean(rec.oldTitle)) ?? null
     const isLoopback = isLoopbackApiUrl(config.apiBaseUrl)
@@ -401,6 +427,17 @@ export function createAiTabRenameController(orca, options = {}) {
         }
       }
       activeSessionIds = activeIds
+      const focusedSessions = sessions.filter((item) => activeIds.has(item.orcaSessionId))
+      const resolvedWorktreeKey = focusedSessions[0]?.worktreeId ?? focusedWorkspaceId
+      const tabSelection = await readActiveTabFn({
+        worktreeId: resolvedWorktreeKey,
+        sessions: focusedSessions
+      }).catch(() => ({ activeSessionId: null, lastFocusedBySessionId: new Map() }))
+      activeTabSessionId = tabSelection?.activeSessionId ?? null
+      lastFocusedBySessionId =
+        tabSelection?.lastFocusedBySessionId instanceof Map
+          ? tabSelection.lastFocusedBySessionId
+          : new Map()
       if (!focusedWorkspaceName && Array.isArray(activeList) && activeList[0]) {
         focusedWorkspaceName =
           [activeList[0].repo, activeList[0].workspace].filter(Boolean).join('/') || null
@@ -654,10 +691,9 @@ export function createAiTabRenameController(orca, options = {}) {
   }
 
   async function renameActiveSession(options = {}) {
-    await refreshState()
-    const sorted = sortSessions(sessions, activeSessionIds)
-    const inFocused = sorted.filter((s) => s.orcaSessionId && activeSessionIds.has(s.orcaSessionId))
-    const candidate = inFocused[0] ?? sorted[0]
+    await refreshState({ refreshModels: false })
+    const snap = buildSnapshot()
+    const candidate = snap.activeTab
     if (!candidate) {
       await notify(msg('notifyAutoTitle'), msg('notifyNoActiveSession'))
       return { ok: false, reason: 'no-active-session' }
@@ -667,7 +703,7 @@ export function createAiTabRenameController(orca, options = {}) {
       silent: false,
       modelOverride: options?.modelOverride ?? null
     })
-    await refreshState()
+    await refreshState({ refreshModels: false })
     return result
   }
 
@@ -880,7 +916,7 @@ export function createAiTabRenameController(orca, options = {}) {
     orca.panels?.handle?.('session.renameActive', async (params) => {
       await refreshState({ refreshModels: false })
       const snap = buildSnapshot()
-      const targetId = params?.sessionId || snap.activeTab?.orcaSessionId
+      const targetId = snap.activeTab?.orcaSessionId
       if (!targetId) {
         await notify(msg('notifyAutoTitle'), msg('notifyNoActiveSession'))
         return { ok: false, reason: 'no-active-session' }

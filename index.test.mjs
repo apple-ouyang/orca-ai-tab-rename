@@ -1,5 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { readActiveTabSelection } from './active-tab.mjs'
 import { resolveLocale, t } from './i18n.mjs'
 import { orcaBinaryCandidates } from './orca-cli.mjs'
 import {
@@ -340,4 +345,79 @@ test('first-message auto-title runs only on single-turn raw chats and skips mult
   await controller.start()
   assert.deepEqual(renamedCalls, [])
   controller.dispose()
+})
+
+test('readActiveTabSelection reads exact active chat tab from profile-state.db even when another tab has newer updatedAt or editor split is focused', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'orca-active-tab-'))
+  const dbPath = join(dir, 'profile-state.db')
+  const wt = 'repo-1::/work/app'
+  try {
+    const db = new DatabaseSync(dbPath)
+    db.exec(`
+      CREATE TABLE profile_state_document_parts (
+        domain TEXT,
+        part_key TEXT,
+        ordinal INTEGER,
+        payload TEXT,
+        content_hash TEXT
+      );
+    `)
+    const insert = db.prepare(
+      "INSERT INTO profile_state_document_parts (domain, part_key, ordinal, payload, content_hash) VALUES (?, ?, 0, ?, '')"
+    )
+    // Right split has an active markdown editor tab; left split has Tab A active (older updatedAt than Tab B).
+    insert.run('workspaceSession', JSON.stringify(['activeGroupIdByWorktree', wt]), JSON.stringify('group-editor'))
+    insert.run(
+      'workspaceSession',
+      JSON.stringify(['tabGroups', wt]),
+      JSON.stringify([
+        { id: 'group-chat', activeTabId: 'structured-agent-session-tab-A', tabOrder: [] },
+        { id: 'group-editor', activeTabId: 'editor-md-1', tabOrder: [] }
+      ])
+    )
+    insert.run(
+      'workspaceSession',
+      JSON.stringify(['unifiedTabs', wt]),
+      JSON.stringify([
+        { id: 'structured-agent-session-tab-A', entityId: 'tab-A', contentType: 'agent-session', lastFocusedAt: 5000 },
+        { id: 'structured-agent-session-tab-B', entityId: 'tab-B', contentType: 'agent-session', lastFocusedAt: 1000 },
+        { id: 'editor-md-1', entityId: '/work/app/README.md', contentType: 'editor', lastFocusedAt: 6000 }
+      ])
+    )
+    db.close()
+
+    const sessions = [
+      { orcaSessionId: 'tab-B', kind: 'chat', worktreeId: wt, title: 'Tab B (newer updatedAt)', updatedAt: 999999 },
+      { orcaSessionId: 'tab-A', kind: 'chat', worktreeId: wt, title: 'Tab A (actually open)', updatedAt: 100 }
+    ]
+    const selection = await readActiveTabSelection({ worktreeId: wt, sessions, dbPath })
+    assert.equal(selection.activeSessionId, 'tab-A')
+
+    const mock = createMockOrca({ autoRenameNewChats: false })
+    const renamed = []
+    const controller = createAiTabRenameController(mock.api, {
+      pollIntervalMs: 0,
+      fetchModels: async () => [],
+      readActiveTab: (args) => readActiveTabSelection({ ...args, dbPath }),
+      cli: {
+        listAgents: async () => sessions,
+        readAgent: async () => ({
+          entries: [{ kind: 'message', role: 'user', text: 'Work on Tab A' }],
+          limited: false
+        }),
+        renameChat: async (id, name) => {
+          renamed.push({ id, name })
+          return { name, applied: true }
+        }
+      },
+      generateTitle: async () => 'Tab A New Title'
+    })
+    await controller.start()
+    assert.equal(controller.getSnapshot().activeTab.orcaSessionId, 'tab-A')
+    await controller.renameActiveSession()
+    assert.deepEqual(renamed, [{ id: 'tab-A', name: 'Tab A New Title' }])
+    controller.dispose()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

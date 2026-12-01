@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "ai-tab-rename",
   "name": "AI Tab Rename",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Auto-name new Orca chat tabs on their first message, manually retitle any tab from its conversation, switch models live, and undo renames.",
   "author": {
     "name": "apple-ouyang",

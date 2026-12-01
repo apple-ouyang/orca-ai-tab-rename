@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { readActiveTabSelection } from './active-tab.mjs'
+import { readActiveTabSelection, readSessionMessagesFromDb } from './active-tab.mjs'
 import { resolveLocale, t } from './i18n.mjs'
 import { orcaBinaryCandidates } from './orca-cli.mjs'
 import {
@@ -59,6 +59,7 @@ test('cjkWidth and sanitizeAndClampTitle strip wrappers, think blocks, DSML tool
     '調整 ai-tab-rename 重新命名'
   )
   assert.equal(sanitizeAndClampTitle('タイトル：タブ自動命名の実装。', 14), 'タブ自動命名の実装')
+  assert.equal(sanitizeAndClampTitle('修复Cover Letter并改投Journal', 14), '修复Cover Letter并改投')
   assert.equal(sanitizeAndClampTitle('<think>unclosed', 14), null)
   assert.equal(sanitizeAndClampTitle('<｜DSML｜function_calls><｜DSML｜invoke name="read">', 14), null)
   assert.equal(sanitizeAndClampTitle('< | DSML | calls>', 14), null)
@@ -66,20 +67,27 @@ test('cjkWidth and sanitizeAndClampTitle strip wrappers, think blocks, DSML tool
   assert.equal(sanitizeAndClampTitle('{"title":"foo"}', 14), null)
 })
 
-test('collectConversationPrompts includes last 10 user messages and latest assistant reply', () => {
+test('collectConversationPrompts keeps opening turn, last 10 turns with assistant summaries, attachment turns, and full latest reply', () => {
   const entries = []
   for (let i = 1; i <= 12; i += 1) {
-    entries.push({ kind: 'message', role: 'user', text: `User turn ${i}` })
-    entries.push({ kind: 'message', role: 'assistant', text: `Assistant reply ${i}` })
+    const userText = i === 10 ? '[Image #1]' : `User turn ${i}`
+    entries.push({ kind: 'message', role: 'user', text: userText })
+    entries.push({
+      kind: 'message',
+      role: 'assistant',
+      text: `Assistant reply ${i} with concrete details for task P-10`
+    })
   }
   const res = collectConversationPrompts(entries)
   assert.equal(res.userMessageCount, 12)
-  assert.equal(res.text.includes('User turn 1\n'), false)
-  assert.equal(res.text.includes('User turn 2\n'), false)
-  assert.match(res.text, /1\. User turn 3/)
+  assert.match(res.text, /Opening context \(turn 1 of 12\):\nUser: User turn 1\nAssistant: Assistant reply 1/)
+  assert.equal(res.text.includes('User turn 2'), false)
+  assert.match(res.text, /1\. User turn 3\n   ↳ Assistant: Assistant reply 3/)
+  assert.match(res.text, /8\. \(screenshot\/attachment\)\n   ↳ Assistant: Assistant reply 10/)
   assert.match(res.text, /10\. User turn 12/)
-  assert.equal(res.text.includes('Assistant reply 11'), false)
   assert.match(res.text, /Latest assistant reply:\nAssistant reply 12/)
+  // Latest assistant reply should not be duplicated under turn 10.
+  assert.equal(res.text.includes('10. User turn 12\n   ↳ Assistant:'), false)
 })
 
 test('looksLikeRawPromptTitle detects raw truncations while protecting manual titles', () => {
@@ -416,6 +424,150 @@ test('readActiveTabSelection reads exact active chat tab from profile-state.db e
     assert.equal(controller.getSnapshot().activeTab.orcaSessionId, 'tab-A')
     await controller.renameActiveSession()
     assert.deepEqual(renamed, [{ id: 'tab-A', name: 'Tab A New Title' }])
+    controller.dispose()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('readSessionMessagesFromDb recovers full user/assistant history when orca agent read is limited by tool calls', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'orca-domain-db-'))
+  const dbPath = join(dir, 'agent-session-domain.db')
+  const sid = 'sess-long-1'
+  const epoch = 'epoch-1'
+  try {
+    const db = new DatabaseSync(dbPath)
+    db.exec(`
+      CREATE TABLE journal_chat_state (
+        session_id TEXT PRIMARY KEY,
+        epoch TEXT NOT NULL
+      );
+      CREATE TABLE journal_items (
+        session_id TEXT NOT NULL,
+        epoch TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        ordinal INTEGER NOT NULL,
+        hidden INTEGER NOT NULL DEFAULT 0,
+        subagent_row INTEGER NOT NULL DEFAULT 0,
+        kind TEXT,
+        message_role TEXT,
+        payload_json TEXT NOT NULL,
+        PRIMARY KEY(session_id, epoch, item_id)
+      );
+    `)
+    db.prepare('INSERT INTO journal_chat_state (session_id, epoch) VALUES (?, ?)').run(sid, epoch)
+    const insertItem = db.prepare(
+      'INSERT INTO journal_items (session_id, epoch, item_id, ordinal, hidden, subagent_row, kind, message_role, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+    insertItem.run(
+      sid,
+      epoch,
+      'i1',
+      1,
+      0,
+      0,
+      'message',
+      'user',
+      JSON.stringify({ body: { blocks: [{ type: 'text', text: 'Re-upload report R-42 after review fixes' }] } })
+    )
+    insertItem.run(
+      sid,
+      epoch,
+      'i2',
+      2,
+      0,
+      0,
+      'message',
+      'assistant',
+      JSON.stringify({
+        body: { blocks: [{ type: 'text', text: 'Report R-42 passed all validation checks and is ready to resubmit.' }] }
+      })
+    )
+    // Subagent and hidden rows must be ignored.
+    insertItem.run(
+      sid,
+      epoch,
+      'i3',
+      3,
+      0,
+      1,
+      'message',
+      'assistant',
+      JSON.stringify({ body: { blocks: [{ type: 'text', text: 'Internal subagent noise' }] } })
+    )
+    insertItem.run(
+      sid,
+      epoch,
+      'i4',
+      4,
+      0,
+      0,
+      'message',
+      'user',
+      JSON.stringify({ body: { blocks: [{ type: 'image-ref', uploadId: 'img-1' }] } })
+    )
+    insertItem.run(
+      sid,
+      epoch,
+      'i5',
+      5,
+      0,
+      0,
+      'message',
+      'assistant',
+      JSON.stringify({ body: { blocks: [{ type: 'text', text: 'Pick tags A and B then click Submit.' }] } })
+    )
+    db.close()
+
+    const dbEntries = await readSessionMessagesFromDb({ sessionId: sid, dbPath })
+    assert.equal(dbEntries.length, 4)
+    assert.equal(dbEntries[0].text, 'Re-upload report R-42 after review fixes')
+    assert.equal(dbEntries[2].hasAttachment, true)
+
+    let capturedPromptsText = ''
+    const mock = createMockOrca({ autoRenameNewChats: false })
+    const agents = [
+      {
+        orcaSessionId: sid,
+        kind: 'chat',
+        agent: 'antigravity',
+        state: 'done',
+        worktreeId: 'repo::/work/app',
+        workspace: 'main',
+        title: 'Pick tags A and B',
+        updatedAt: 500
+      }
+    ]
+    const controller = createAiTabRenameController(mock.api, {
+      pollIntervalMs: 0,
+      fetchModels: async () => [],
+      readSessionMessages: (args) => readSessionMessagesFromDb({ ...args, dbPath }),
+      cli: {
+        listAgents: async () => agents,
+        readAgent: async () => ({
+          limited: true,
+          entries: [
+            { kind: 'message', role: 'user', text: '[Image #1]' },
+            { kind: 'message', role: 'assistant', text: 'Pick tags A and B then click Submit.' },
+            { kind: 'message', role: 'user', text: 'Double check before I click submit' }
+          ]
+        }),
+        renameChat: async (_id, name) => {
+          agents[0].title = name
+          return { name, applied: true }
+        }
+      },
+      generateTitle: async ({ promptsText }) => {
+        capturedPromptsText = promptsText
+        return 'Resubmit report R-42'
+      }
+    })
+    await controller.start()
+    const res = await controller.renameSessionById(sid, { mode: 'manual' })
+    assert.equal(res.ok, true)
+    assert.match(capturedPromptsText, /Report R-42 passed all validation checks/)
+    assert.match(capturedPromptsText, /Double check before I click submit/)
+    assert.equal(capturedPromptsText.includes('Internal subagent noise'), false)
     controller.dispose()
   } finally {
     rmSync(dir, { recursive: true, force: true })

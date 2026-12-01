@@ -1,4 +1,4 @@
-import { readActiveTabSelection } from './active-tab.mjs'
+import { readActiveTabSelection, readSessionMessagesFromDb } from './active-tab.mjs'
 import { resolveLocale, t } from './i18n.mjs'
 import { createOrcaCliClient } from './orca-cli.mjs'
 import {
@@ -83,6 +83,7 @@ export function createAiTabRenameController(orca, options = {}) {
   const generateTitleFn = options.generateTitle ?? generateTitleWithOpenAI
   const fetchModelsFn = options.fetchModels ?? fetchAvailableModels
   const readActiveTabFn = options.readActiveTab ?? readActiveTabSelection
+  const readSessionMessagesFn = options.readSessionMessages ?? readSessionMessagesFromDb
   const setIntervalFn = options.setInterval ?? setInterval
   const clearIntervalFn = options.clearInterval ?? clearInterval
   const setTimeoutFn = options.setTimeout ?? setTimeout
@@ -528,8 +529,35 @@ export function createAiTabRenameController(orca, options = {}) {
     try {
       const readLimit = mode === 'auto' ? 20 : 100
       const conversation = await cli.readAgent(sessionId, readLimit)
-      const collected = collectConversationPrompts(conversation.entries, {
-        limited: conversation.limited,
+      let entries = conversation.entries
+      let limited = Boolean(conversation.limited)
+
+      if (mode === 'manual' && limited) {
+        const dbEntries = await readSessionMessagesFn({ sessionId }).catch(() => null)
+        if (Array.isArray(dbEntries) && dbEntries.length > 0) {
+          const cliMessages = (Array.isArray(entries) ? entries : []).filter(
+            (e) => e && e.kind === 'message' && (e.role === 'user' || e.role === 'assistant')
+          )
+          if (dbEntries.length >= cliMessages.length) {
+            const merged = dbEntries.slice()
+            const lastCli = cliMessages[cliMessages.length - 1]
+            const lastDb = merged[merged.length - 1]
+            if (
+              lastCli &&
+              typeof lastCli.text === 'string' &&
+              lastCli.text.trim() &&
+              (!lastDb || lastDb.role !== lastCli.role || lastDb.text.trim() !== lastCli.text.trim())
+            ) {
+              merged.push(lastCli)
+            }
+            entries = merged
+            limited = false
+          }
+        }
+      }
+
+      const collected = collectConversationPrompts(entries, {
+        limited,
         currentTitle: initialTitle
       })
       if (!collected.text) {

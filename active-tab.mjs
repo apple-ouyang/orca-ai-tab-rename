@@ -47,6 +47,125 @@ export function resolveProfileStateDbPath(options = {}) {
   return join(userDataDir, 'profiles', profileId, 'profile-state.db')
 }
 
+export function resolveSessionDomainDbPath(options = {}) {
+  const userDataDir =
+    options.userDataDir ?? resolveOrcaUserDataDir(options.env, options.home, options.platform)
+  return join(userDataDir, 'agent-session-domain.db')
+}
+
+function extractMessageTextFromPayload(payload) {
+  const body = payload?.body
+  if (!body || typeof body !== 'object') {
+    return { text: '', hasAttachment: false }
+  }
+  if (Array.isArray(body.blocks)) {
+    const textParts = []
+    let hasAttachment = false
+    for (const block of body.blocks) {
+      if (!block || typeof block !== 'object') {
+        continue
+      }
+      if (block.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
+        textParts.push(block.text)
+      } else if (
+        block.type === 'image' ||
+        block.type === 'image-ref' ||
+        block.type === 'file' ||
+        block.type === 'file-ref' ||
+        block.type === 'attachment'
+      ) {
+        hasAttachment = true
+      }
+    }
+    return { text: textParts.join('\n').trim(), hasAttachment }
+  }
+  if (typeof body.text === 'string') {
+    return { text: body.text.trim(), hasAttachment: false }
+  }
+  return { text: '', hasAttachment: false }
+}
+
+/**
+ * Read all visible root user/assistant message entries for `sessionId` from Orca's local
+ * `agent-session-domain.db` in read-only mode. Used when `orca agent read --limit 100`
+ * is truncated by tool-call entries so earlier user prompts and assistant conclusions
+ * remain available. Returns `null` when unavailable.
+ */
+export async function readSessionMessagesFromDb({
+  sessionId,
+  dbPath = null,
+  env = process.env,
+  home = homedir(),
+  platform = process.platform
+} = {}) {
+  if (!sessionId || typeof sessionId !== 'string') {
+    return null
+  }
+  const sqlite = await loadNodeSqlite()
+  if (!sqlite?.DatabaseSync) {
+    return null
+  }
+
+  const resolvedDbPath = dbPath ?? resolveSessionDomainDbPath({ env, home, platform })
+  let db = null
+  try {
+    db = new sqlite.DatabaseSync(resolvedDbPath, { readOnly: true })
+    const stateRow = db
+      .prepare('SELECT epoch FROM journal_chat_state WHERE session_id = ?')
+      .get(sessionId)
+    const epoch = typeof stateRow?.epoch === 'string' && stateRow.epoch ? stateRow.epoch : null
+    if (!epoch) {
+      return null
+    }
+
+    const rows = db
+      .prepare(
+        `SELECT message_role, payload_json
+         FROM journal_items
+         WHERE session_id = ?
+           AND epoch = ?
+           AND hidden = 0
+           AND subagent_row = 0
+           AND kind = 'message'
+           AND message_role IN ('user', 'assistant')
+         ORDER BY ordinal ASC`
+      )
+      .all(sessionId, epoch)
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return null
+    }
+
+    const entries = []
+    for (const row of rows) {
+      const role = row?.message_role
+      if (role !== 'user' && role !== 'assistant') {
+        continue
+      }
+      const payload = parseJsonSafe(row?.payload_json)
+      const { text, hasAttachment } = extractMessageTextFromPayload(payload)
+      if (!text && !hasAttachment) {
+        continue
+      }
+      entries.push({
+        kind: 'message',
+        role,
+        text: text || '[Image #1]',
+        hasAttachment
+      })
+    }
+    return entries.length > 0 ? entries : null
+  } catch {
+    return null
+  } finally {
+    try {
+      db?.close()
+    } catch {
+      // Ignore close errors.
+    }
+  }
+}
+
 export function sessionIdFromTabId(tabId) {
   if (typeof tabId !== 'string' || !tabId) {
     return null

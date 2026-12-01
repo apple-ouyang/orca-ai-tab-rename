@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "ai-tab-rename",
   "name": "AI Tab Rename",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Auto-name new Orca chat tabs on their first message, manually retitle any tab from its conversation, switch models live, and undo renames.",
   "author": {
     "name": "apple-ouyang",
@@ -128,8 +128,8 @@
       },
       {
         "key": "maxCjkWidth",
-        "title": "Max title width (CJK units)",
-        "description": "Maximum tab title width measured in CJK character units (1 CJK char = 1, 1 ASCII char = 0.5; 14 fits ~14 CJK chars or ~28 Latin chars).",
+        "title": "Target title length (CJK units)",
+        "description": "Prompt-only target length in CJK character units (1 CJK char = 1, 1 ASCII char = 0.5). Guides the model without hard-truncating generated titles.",
         "type": "integer",
         "default": 14,
         "minimum": 6,

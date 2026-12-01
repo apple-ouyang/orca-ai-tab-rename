@@ -123,10 +123,11 @@ export function containsDisallowedMarkup(text) {
 
 /**
  * Strip reasoning and tool-call markup (`<think>`, `<｜DSML｜...>`, `<tool_call>`,
- * `<function_calls>`, etc.), unwrap quotes/prefixes, reject residual markup, and
- * clamp cleanly to `maxCjkWidth`.
+ * `<function_calls>`, etc.), unwrap quotes/prefixes, and reject residual markup.
+ * Length is guided by the prompt rather than hard-truncated in code so natural
+ * phrases are never chopped mid-word.
  */
-export function sanitizeAndClampTitle(raw, maxCjkWidth = DEFAULT_MAX_CJK_WIDTH) {
+export function sanitizeAndClampTitle(raw) {
   if (typeof raw !== 'string') {
     return null
   }
@@ -178,39 +179,7 @@ export function sanitizeAndClampTitle(raw, maxCjkWidth = DEFAULT_MAX_CJK_WIDTH) 
     return null
   }
 
-  const limit = Number.isFinite(maxCjkWidth) && maxCjkWidth >= 4 ? maxCjkWidth : DEFAULT_MAX_CJK_WIDTH
-  if (cjkWidth(title) <= limit) {
-    return title
-  }
-
-  let acc = ''
-  let width = 0
-  for (const ch of title) {
-    const nextWidth = width + cjkWidth(ch)
-    if (nextWidth > limit) {
-      break
-    }
-    acc += ch
-    width = nextWidth
-  }
-
-  const nextChar = title.slice(acc.length)[0] ?? ''
-  if (/[A-Za-z0-9_-]/.test(acc.slice(-1)) && /[A-Za-z0-9_-]/.test(nextChar)) {
-    const trimmedToken = acc.replace(/[A-Za-z0-9_-]+$/u, '').trimEnd()
-    if (cjkWidth(trimmedToken) >= 4) {
-      acc = trimmedToken
-    }
-  }
-
-  const finalTitle = acc
-    .replace(/[。，、；：.,;:!?！？\-\s]+$/u, '')
-    .replace(/[与和及的了在把给为对并或等之與及的了把給為對並或等之のとにをはが]+$/u, '')
-    .replace(/[。，、；：.,;:!?！？\-\s]+$/u, '')
-    .trim()
-  if (!finalTitle || containsDisallowedMarkup(finalTitle)) {
-    return null
-  }
-  return finalTitle
+  return title
 }
 
 function clipText(text, maxChars) {
@@ -406,7 +375,7 @@ export function buildTitleGenerationMessages(
     'Summarize the overarching task currently in progress using the recent turns (up to the last 10 user messages + their assistant summaries) and the latest assistant reply—do NOT fixate on a single minor sub-step (such as clicking one form option or picking one tag).',
     'Write an actionable task label: requested operation + concrete target + strongest distinguishing anchor (sentence case for Latin scripts).',
     'Write the title in the same language the user messages are written in. Do not translate into another language.',
-    `Keep the title short: at most ${maxCjkWidth} CJK characters (aim for 8-12), or an English/Latin title of similar width (about ${asciiLimit} characters); it appears in a narrow tab strip.`,
+    `Keep the title concise and complete: target around ${maxCjkWidth} CJK characters (or ~${asciiLimit} Latin characters) for a narrow tab strip, abbreviating verbose proper nouns if helpful, without cutting off mid-phrase.`,
     'Preserve concrete distinguishing identifiers mentioned in either the user messages or the assistant replies (such as document/paper/ticket/PR/issue IDs like #42 or P-10, filenames, target venues/repos, commands, or product names) even if the user did not repeat them in short follow-ups or screenshots.',
     strictRetry
       ? 'CRITICAL: Your previous output contained invalid markup. Output ONLY one plain-text line containing the short title and nothing else.'
@@ -564,7 +533,7 @@ export async function generateTitleWithOpenAI(options) {
     })
     lastChoice = payload?.choices?.[0] ?? null
     const rawContent = lastChoice?.message?.content
-    const title = sanitizeAndClampTitle(rawContent, maxCjkWidth)
+    const title = sanitizeAndClampTitle(rawContent)
     if (title) {
       return title
     }

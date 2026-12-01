@@ -48,23 +48,26 @@ test('isLoopbackApiUrl distinguishes local servers from remote endpoints', () =>
   assert.equal(isLoopbackApiUrl('https://openrouter.ai/api/v1'), false)
 })
 
-test('cjkWidth and sanitizeAndClampTitle strip wrappers, think blocks, DSML tool markup, and dangling particles', () => {
+test('cjkWidth and sanitizeAndClampTitle strip wrappers, think blocks, and DSML markup without hard-truncating titles', () => {
   assert.equal(cjkWidth('Fix PR #42'), 5)
   assert.equal(
-    sanitizeAndClampTitle('<think>reasoning</think>\nTitle: "Fix OAuth callback redirect."', 14),
+    sanitizeAndClampTitle('<think>reasoning</think>\nTitle: "Fix OAuth callback redirect."'),
     'Fix OAuth callback redirect'
   )
   assert.equal(
-    sanitizeAndClampTitle('調整 ai-tab-rename 重新命名與模型選擇', 14),
-    '調整 ai-tab-rename 重新命名'
+    sanitizeAndClampTitle('調整 ai-tab-rename 重新命名與模型選擇'),
+    '調整 ai-tab-rename 重新命名與模型選擇'
   )
-  assert.equal(sanitizeAndClampTitle('タイトル：タブ自動命名の実装。', 14), 'タブ自動命名の実装')
-  assert.equal(sanitizeAndClampTitle('修复Cover Letter并改投Journal', 14), '修复Cover Letter并改投')
-  assert.equal(sanitizeAndClampTitle('<think>unclosed', 14), null)
-  assert.equal(sanitizeAndClampTitle('<｜DSML｜function_calls><｜DSML｜invoke name="read">', 14), null)
-  assert.equal(sanitizeAndClampTitle('< | DSML | calls>', 14), null)
-  assert.equal(sanitizeAndClampTitle('<tool_call>{"name":"read"}</tool_call>', 14), null)
-  assert.equal(sanitizeAndClampTitle('{"title":"foo"}', 14), null)
+  assert.equal(
+    sanitizeAndClampTitle('Acme Global Holdings 报税：查账与年度申报'),
+    'Acme Global Holdings 报税：查账与年度申报'
+  )
+  assert.equal(sanitizeAndClampTitle('タイトル：タブ自動命名の実装。'), 'タブ自動命名の実装')
+  assert.equal(sanitizeAndClampTitle('<think>unclosed'), null)
+  assert.equal(sanitizeAndClampTitle('<｜DSML｜function_calls><｜DSML｜invoke name="read">'), null)
+  assert.equal(sanitizeAndClampTitle('< | DSML | calls>'), null)
+  assert.equal(sanitizeAndClampTitle('<tool_call>{"name":"read"}</tool_call>'), null)
+  assert.equal(sanitizeAndClampTitle('{"title":"foo"}'), null)
 })
 
 test('collectConversationPrompts keeps opening turn, last 10 turns with assistant summaries, attachment turns, and full latest reply', () => {

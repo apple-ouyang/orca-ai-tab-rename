@@ -13,7 +13,7 @@ An Orca plugin (Manifest v2) that names new chat tabs on their first message, le
 - **Live model picker**: Loads available models directly from your configured OpenAI-compatible `/v1/models` endpoint (OpenAI, OpenRouter, Ollama, LM Studio, or any custom OpenAI-compatible server).
 - **Multilingual UI and titles**:
   - Interface automatically follows Orca's UI locale (`orca.locale`) across **English**, **简体中文**, **繁體中文**, **日本語**, and **한국어** (overridable in plugin settings).
-  - Generated titles always match the language of the conversation and are clamped cleanly for narrow tab strips.
+  - Generated titles always match the language of the conversation and rely on prompt guidance for conciseness without hard-truncating words.
 - **Encrypted API key storage**: API keys are stored via Orca's `secrets:own` API (OS keychain) and never written to plain-text settings. Local loopback endpoints (`localhost` / `127.0.0.1`) work without an API key.
 
 ## Install

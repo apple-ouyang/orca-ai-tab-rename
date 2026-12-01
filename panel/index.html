@@ -1,0 +1,1204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Titles</title>
+    <style>
+      :root {
+        --good: #22c55e;
+        --warn: #f59e0b;
+        --bad: #ef4444;
+        --info: #3b82f6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 12px;
+        font-family: var(--orca-font-sans, system-ui, -apple-system, sans-serif);
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--orca-foreground, #e5e7eb);
+        background: var(--orca-background, transparent);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .title {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .subtitle {
+        margin: 2px 0 0;
+        font-size: 11px;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .model-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .model-label {
+        font-size: 11px;
+        color: var(--orca-muted-foreground, #9ca3af);
+        white-space: nowrap;
+      }
+      .input,
+      .model-select {
+        flex: 1;
+        min-width: 0;
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.28));
+        background: var(--orca-card, rgba(148, 163, 184, 0.08));
+        color: var(--orca-foreground, inherit);
+        border-radius: var(--orca-radius, 6px);
+        padding: 4px 7px;
+        font: inherit;
+        font-size: 11px;
+      }
+      .primary-card {
+        padding: 10px;
+        margin-bottom: 12px;
+        border-radius: var(--orca-radius, 6px);
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        background: rgba(59, 130, 246, 0.08);
+      }
+      .primary-actions {
+        display: flex;
+        gap: 6px;
+      }
+      .primary-actions .btn-primary {
+        flex: 1;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .primary-target {
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--orca-muted-foreground, #9ca3af);
+        word-break: break-word;
+      }
+      .notice-card {
+        margin-bottom: 10px;
+        padding: 8px 9px;
+        border-radius: var(--orca-radius, 6px);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        background: rgba(245, 158, 11, 0.1);
+        font-size: 11px;
+      }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.28));
+        background: var(--orca-secondary, rgba(148, 163, 184, 0.12));
+        color: var(--orca-foreground, inherit);
+        border-radius: var(--orca-radius, 6px);
+        padding: 4px 9px;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--orca-accent, rgba(148, 163, 184, 0.22));
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .btn-primary {
+        border-color: rgba(59, 130, 246, 0.55);
+        background: rgba(59, 130, 246, 0.22);
+      }
+      .btn-primary:hover:not(:disabled) {
+        background: rgba(59, 130, 246, 0.32);
+      }
+      .btn-on {
+        border-color: rgba(34, 197, 94, 0.45);
+        background: rgba(34, 197, 94, 0.14);
+      }
+      .btn-warn {
+        border-color: rgba(245, 158, 11, 0.5);
+        background: rgba(245, 158, 11, 0.14);
+        color: var(--warn);
+      }
+      .btn-ghost {
+        background: transparent;
+        padding: 3px 7px;
+        font-size: 10px;
+      }
+      .section-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 12px 0 6px;
+      }
+      .section-title {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .error-banner {
+        margin-bottom: 8px;
+        padding: 7px 9px;
+        border-radius: var(--orca-radius, 6px);
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        background: rgba(239, 68, 68, 0.12);
+        color: var(--bad);
+        font-size: 11px;
+        word-break: break-word;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 9px;
+        border-radius: var(--orca-radius, 6px);
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.2));
+        background: var(--orca-card, rgba(148, 163, 184, 0.06));
+      }
+      .card-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .card-title {
+        font-weight: 500;
+        word-break: break-word;
+      }
+      .card-meta {
+        margin-top: 2px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .card-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        display: inline-block;
+        background: var(--orca-muted-foreground, #9ca3af);
+      }
+      .dot.working {
+        background: var(--info);
+      }
+      .dot.done {
+        background: var(--good);
+      }
+      .dot.waiting,
+      .dot.blocked {
+        background: var(--warn);
+      }
+      .badge {
+        padding: 0 5px;
+        border-radius: 4px;
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.25));
+        font-size: 10px;
+      }
+      .badge-active {
+        border-color: rgba(59, 130, 246, 0.45);
+        color: var(--info);
+      }
+      .history-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: var(--orca-radius, 6px);
+        border: 1px solid var(--orca-border, rgba(148, 163, 184, 0.16));
+        font-size: 11px;
+      }
+      .history-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .history-new {
+        font-weight: 600;
+        color: var(--orca-foreground, #e5e7eb);
+        word-break: break-word;
+      }
+      .history-old {
+        margin-top: 2px;
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+        text-decoration: line-through;
+        word-break: break-word;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .history-meta {
+        margin-top: 2px;
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .undone-tag {
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+        white-space: nowrap;
+      }
+      details.more-box {
+        margin-top: 12px;
+        border-top: 1px solid var(--orca-border, rgba(148, 163, 184, 0.18));
+        padding-top: 10px;
+      }
+      details.more-box > summary {
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--orca-muted-foreground, #9ca3af);
+        user-select: none;
+        list-style: none;
+      }
+      details.more-box > summary::-webkit-details-marker {
+        display: none;
+      }
+      details.more-box > summary::before {
+        content: '▸ ';
+      }
+      details.more-box[open] > summary::before {
+        content: '▾ ';
+      }
+      .batch-bar,
+      .preset-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 8px 0;
+      }
+      .api-form {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .api-field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .api-field label {
+        font-size: 10px;
+        color: var(--orca-muted-foreground, #9ca3af);
+      }
+      .api-actions {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .empty {
+        padding: 14px 8px;
+        text-align: center;
+        color: var(--orca-muted-foreground, #9ca3af);
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div>
+        <h1 id="headingTitle" class="title">AI Titles</h1>
+        <div id="meta" class="subtitle">Loading…</div>
+      </div>
+      <button id="refreshBtn" class="btn" type="button">Refresh</button>
+    </div>
+
+    <div class="model-row">
+      <label id="modelLabel" class="model-label" for="modelSelect">Model</label>
+      <select id="modelSelect" class="model-select"></select>
+    </div>
+
+    <div id="apiNotice" class="notice-card" hidden></div>
+
+    <div class="primary-card">
+      <div class="primary-actions">
+        <button id="renameActiveBtn" class="btn btn-primary" type="button">Rename Active Tab</button>
+        <button id="undoLastBtn" class="btn" type="button" disabled>Undo Last</button>
+      </div>
+      <div id="activeTargetLabel" class="primary-target"></div>
+    </div>
+
+    <div id="errorBanner" class="error-banner" hidden></div>
+
+    <div class="section-bar">
+      <span id="focusedHeading" class="section-title">Current Workspace Tabs</span>
+      <button id="autoBtn" class="btn btn-ghost" type="button"></button>
+    </div>
+    <div id="focusedList" class="list"></div>
+
+    <div id="historySection" hidden>
+      <div class="section-bar">
+        <span id="historyHeading" class="section-title">Recent Renames</span>
+      </div>
+      <div id="historyList" class="list"></div>
+    </div>
+
+    <details id="moreBox" class="more-box">
+      <summary id="moreSummary">More: Batch & All Workspaces</summary>
+      <div class="batch-bar">
+        <button id="batchFocusedBtn" class="btn" type="button"></button>
+        <button id="batchAllBtn" class="btn" type="button"></button>
+      </div>
+      <div id="otherList" class="list"></div>
+    </details>
+
+    <details id="apiBox" class="more-box">
+      <summary id="apiSummary">API & Key Settings</summary>
+      <div class="preset-bar">
+        <button class="btn btn-ghost" type="button" data-preset="openai">OpenAI</button>
+        <button class="btn btn-ghost" type="button" data-preset="openrouter">OpenRouter</button>
+        <button class="btn btn-ghost" type="button" data-preset="ollama">Ollama</button>
+        <button class="btn btn-ghost" type="button" data-preset="lmstudio">LM Studio</button>
+      </div>
+      <div class="api-form">
+        <div class="api-field">
+          <label id="apiUrlLabel" for="apiUrlInput">API Base URL</label>
+          <input id="apiUrlInput" class="input" type="text" placeholder="https://api.openai.com/v1" />
+        </div>
+        <div class="api-field">
+          <label id="apiKeyLabel" for="apiKeyInput">API Key (stored encrypted in OS keychain)</label>
+          <input id="apiKeyInput" class="input" type="password" autocomplete="off" placeholder="sk-…" />
+        </div>
+        <div class="api-actions">
+          <button id="saveApiBtn" class="btn btn-primary" type="button">Save & Load Models</button>
+          <button id="clearKeyBtn" class="btn btn-ghost" type="button" hidden>Clear Key</button>
+        </div>
+      </div>
+    </details>
+
+    <script>
+      (function () {
+        var STRINGS = {
+          en: {
+            title: 'AI Titles',
+            loading: 'Loading…',
+            refresh: 'Refresh',
+            model: 'Model',
+            workspaceSummary: '{ws} · {focused} in workspace / {total} total',
+            workspaceFallback: 'Workspace',
+            renameActive: 'Rename Active Tab',
+            renamingActive: 'Renaming active tab…',
+            undoLast: 'Undo Last',
+            undoLastTip: 'Undo: {newTitle} → {oldTitle}',
+            noUndoTip: 'No recent rename to undo',
+            activeTarget: 'Target: {title}',
+            noActiveTarget: 'No open chat tab in the current workspace',
+            focusedTabs: 'Current Workspace Tabs ({count})',
+            emptyFocused: 'No open chat tabs in this workspace',
+            autoToggle: 'First-msg auto-title: {state}',
+            autoTip: 'Auto-name a new chat once on its first message. Never overwrites manual titles.',
+            on: 'ON',
+            off: 'OFF',
+            currentBadge: 'Active',
+            renameBtn: 'AI Rename',
+            renamingBtn: 'Naming…',
+            undoBtn: 'Undo',
+            restoreTip: 'Restore: {title}',
+            untitled: '(Untitled)',
+            recentRenames: 'Recent Renames',
+            modeAuto: 'First auto',
+            modeManual: 'Manual',
+            undone: 'Undone',
+            moreSummary: 'More: Batch & Other Workspaces ({count})',
+            batchFocused: 'Rename All in Workspace ({count})',
+            batchRunning: 'Batch naming…',
+            batchAll: 'Rename All Workspaces ({count})',
+            batchAllConfirm: 'Click again to rename ALL',
+            emptyOther: 'No open chat tabs in other workspaces',
+            apiSummary: 'API & Key Settings',
+            apiSummaryKeySaved: 'API & Key Settings (Key saved)',
+            apiNeedKeyNotice:
+              'Add an API key below (stored encrypted in your OS keychain) or switch to a local server like Ollama / LM Studio.',
+            apiUrlLabel: 'OpenAI-compatible Base URL',
+            apiKeyLabel: 'API Key (encrypted via OS keychain; optional for localhost)',
+            apiKeyPlaceholderSet: 'Key saved — enter a new key to replace',
+            apiKeyPlaceholderEmpty: 'sk-… (leave empty for Ollama / LM Studio)',
+            saveApi: 'Save & Load Models',
+            savingApi: 'Saving…',
+            clearKey: 'Clear Key',
+            secAgo: '{n}s ago',
+            minAgo: '{n}m ago',
+            hourAgo: '{n}h ago',
+            dayAgo: '{n}d ago'
+          },
+          'zh-CN': {
+            title: 'AI 标题',
+            loading: '加载中…',
+            refresh: '刷新',
+            model: '模型',
+            workspaceSummary: '{ws} · 本工作区 {focused} / 全部 {total}',
+            workspaceFallback: '当前工作区',
+            renameActive: '重命名当前窗口 Tab',
+            renamingActive: '正在重命名当前 Tab…',
+            undoLast: '撤回上次',
+            undoLastTip: '撤回上次：{newTitle} → {oldTitle}',
+            noUndoTip: '暂无可撤回的重命名',
+            activeTarget: '当前目标：{title}',
+            noActiveTarget: '当前工作区暂无可重命名的 Tab',
+            focusedTabs: '当前工作区 Tab ({count})',
+            emptyFocused: '当前工作区没有打开的对话标签',
+            autoToggle: '首次自动命名：{state}',
+            autoTip: '仅在新对话第 1 条消息时自动命名一次，不覆盖手写标题',
+            on: '开',
+            off: '关',
+            currentBadge: '当前',
+            renameBtn: 'AI 重命名',
+            renamingBtn: '生成中…',
+            undoBtn: '撤回',
+            restoreTip: '恢复为：{title}',
+            untitled: '(未命名)',
+            recentRenames: '最近重命名',
+            modeAuto: '首次自动',
+            modeManual: '手动',
+            undone: '已撤回',
+            moreSummary: '更多：批量重命名与其他工作区 ({count})',
+            batchFocused: '重命名当前工作区全部 ({count})',
+            batchRunning: '批量生成中…',
+            batchAll: '重命名全部工作区 ({count})',
+            batchAllConfirm: '再点确认重命名全部',
+            emptyOther: '其他工作区暂无打开的对话标签',
+            apiSummary: 'API 与密钥设置',
+            apiSummaryKeySaved: 'API 与密钥设置（已存密钥）',
+            apiNeedKeyNotice:
+              '请先在下方填写 API Key（加密存在系统钥匙串），或切换到本机服务（如 Ollama / LM Studio）。',
+            apiUrlLabel: 'OpenAI 兼容 API 基地址',
+            apiKeyLabel: 'API Key（加密保存于系统钥匙串；本机地址可留空）',
+            apiKeyPlaceholderSet: '已保存密钥 — 输入新密钥可覆盖',
+            apiKeyPlaceholderEmpty: 'sk-…（Ollama / 本机网关可留空）',
+            saveApi: '保存并刷新模型',
+            savingApi: '保存中…',
+            clearKey: '清除密钥',
+            secAgo: '{n}s 前',
+            minAgo: '{n}m 前',
+            hourAgo: '{n}h 前',
+            dayAgo: '{n}d 前'
+          },
+          'zh-TW': {
+            title: 'AI 標題',
+            loading: '載入中…',
+            refresh: '重新整理',
+            model: '模型',
+            workspaceSummary: '{ws} · 本工作區 {focused} / 全部 {total}',
+            workspaceFallback: '目前工作區',
+            renameActive: '重新命名目前視窗分頁',
+            renamingActive: '正在重新命名目前分頁…',
+            undoLast: '復原上次',
+            undoLastTip: '復原上次：{newTitle} → {oldTitle}',
+            noUndoTip: '尚無可復原的紀錄',
+            activeTarget: '目前目標：{title}',
+            noActiveTarget: '目前工作區尚無可重新命名的分頁',
+            focusedTabs: '目前工作區分頁 ({count})',
+            emptyFocused: '目前工作區沒有開啟的對話分頁',
+            autoToggle: '首次自動命名：{state}',
+            autoTip: '僅在新對話第 1 則訊息時自動命名一次，不會覆寫手動標題',
+            on: '開',
+            off: '關',
+            currentBadge: '目前',
+            renameBtn: 'AI 重新命名',
+            renamingBtn: '產生中…',
+            undoBtn: '復原',
+            restoreTip: '還原為：{title}',
+            untitled: '(未命名)',
+            recentRenames: '最近重新命名',
+            modeAuto: '首次自動',
+            modeManual: '手動',
+            undone: '已復原',
+            moreSummary: '更多：批次重新命名與其他工作區 ({count})',
+            batchFocused: '重新命名目前工作區全部 ({count})',
+            batchRunning: '批次產生中…',
+            batchAll: '重新命名全部工作區 ({count})',
+            batchAllConfirm: '再點一次確認全部重新命名',
+            emptyOther: '其他工作區尚無開啟的對話分頁',
+            apiSummary: 'API 與金鑰設定',
+            apiSummaryKeySaved: 'API 與金鑰設定（已存金鑰）',
+            apiNeedKeyNotice:
+              '請先於下方填入 API Key（加密儲存於系統鑰匙圈），或改用本機服務（如 Ollama / LM Studio）。',
+            apiUrlLabel: 'OpenAI 相容 API 位址',
+            apiKeyLabel: 'API Key（加密儲存於系統鑰匙圈；本機位址可留空）',
+            apiKeyPlaceholderSet: '已儲存金鑰 — 輸入新金鑰以覆蓋',
+            apiKeyPlaceholderEmpty: 'sk-…（Ollama / 本機服務可留空）',
+            saveApi: '儲存並載入模型',
+            savingApi: '儲存中…',
+            clearKey: '清除金鑰',
+            secAgo: '{n} 秒前',
+            minAgo: '{n} 分鐘前',
+            hourAgo: '{n} 小時前',
+            dayAgo: '{n} 天前'
+          },
+          ja: {
+            title: 'AI タイトル',
+            loading: '読み込み中…',
+            refresh: '更新',
+            model: 'モデル',
+            workspaceSummary: '{ws} · 現在の作業領域 {focused} / 全体 {total}',
+            workspaceFallback: 'ワークスペース',
+            renameActive: '現在のタブをリネーム',
+            renamingActive: '現在のタブを命名中…',
+            undoLast: '直前を元に戻す',
+            undoLastTip: '元に戻す: {newTitle} → {oldTitle}',
+            noUndoTip: '元に戻せる履歴はありません',
+            activeTarget: '対象: {title}',
+            noActiveTarget: '現在のワークスペースにチャットタブがありません',
+            focusedTabs: '現在のワークスペース ({count})',
+            emptyFocused: '開いているチャットタブはありません',
+            autoToggle: '初回自動命名: {state}',
+            autoTip: '新規チャットの最初のメッセージ時のみ自動で一度命名します。手動タイトルは上書きしません。',
+            on: 'オン',
+            off: 'オフ',
+            currentBadge: '現在',
+            renameBtn: 'AI リネーム',
+            renamingBtn: '生成中…',
+            undoBtn: '戻す',
+            restoreTip: '復元: {title}',
+            untitled: '(無題)',
+            recentRenames: '最近のリネーム',
+            modeAuto: '初回自動',
+            modeManual: '手動',
+            undone: '復元済',
+            moreSummary: 'その他: 一括リネームと他ワークスペース ({count})',
+            batchFocused: '現在のワークスペースを一括 ({count})',
+            batchRunning: '一括生成中…',
+            batchAll: '全ワークスペースを一括 ({count})',
+            batchAllConfirm: 'もう一度クリックして全件実行',
+            emptyOther: '他のワークスペースに開いているタブはありません',
+            apiSummary: 'API・キー設定',
+            apiSummaryKeySaved: 'API・キー設定（保存済）',
+            apiNeedKeyNotice:
+              '下の API 設定で API キーを入力（OS キーチェーンに暗号化保存）するか、Ollama などのローカルサーバーを指定してください。',
+            apiUrlLabel: 'OpenAI 互換 API ベース URL',
+            apiKeyLabel: 'API キー（OS キーチェーンに暗号化保存・localhost は省略可）',
+            apiKeyPlaceholderSet: '保存済み — 新しいキーで上書き',
+            apiKeyPlaceholderEmpty: 'sk-…（Ollama / LM Studio は空欄可）',
+            saveApi: '保存してモデル読込',
+            savingApi: '保存中…',
+            clearKey: 'キーを削除',
+            secAgo: '{n}秒前',
+            minAgo: '{n}分前',
+            hourAgo: '{n}時間前',
+            dayAgo: '{n}日前'
+          },
+          ko: {
+            title: 'AI 제목',
+            loading: '불러오는 중…',
+            refresh: '새로고침',
+            model: '모델',
+            workspaceSummary: '{ws} · 현재 워크스페이스 {focused} / 전체 {total}',
+            workspaceFallback: '워크스페이스',
+            renameActive: '현재 창 탭 이름 바꾸기',
+            renamingActive: '현재 탭 생성 중…',
+            undoLast: '마지막 되돌리기',
+            undoLastTip: '되돌리기: {newTitle} → {oldTitle}',
+            noUndoTip: '되돌릴 기록이 없습니다',
+            activeTarget: '대상: {title}',
+            noActiveTarget: '현재 워크스페이스에 열린 채팅 탭이 없습니다',
+            focusedTabs: '현재 워크스페이스 탭 ({count})',
+            emptyFocused: '이 워크스페이스에 열린 채팅 탭이 없습니다',
+            autoToggle: '첫 메시지 자동 제목: {state}',
+            autoTip: '새 채팅의 첫 메시지 때 한 번만 자동으로 제목을 생성합니다. 수동 제목은 덮어쓰지 않습니다.',
+            on: '켜짐',
+            off: '꺼짐',
+            currentBadge: '현재',
+            renameBtn: 'AI 이름 바꾸기',
+            renamingBtn: '생성 중…',
+            undoBtn: '되돌리기',
+            restoreTip: '복원: {title}',
+            untitled: '(제목 없음)',
+            recentRenames: '최근 변경 기록',
+            modeAuto: '첫 자동',
+            modeManual: '수동',
+            undone: '되돌림',
+            moreSummary: '더보기: 일괄 변경 및 다른 워크스페이스 ({count})',
+            batchFocused: '현재 워크스페이스 전체 ({count})',
+            batchRunning: '일괄 생성 중…',
+            batchAll: '모든 워크스페이스 전체 ({count})',
+            batchAllConfirm: '한 번 더 클릭해 전체 실행',
+            emptyOther: '다른 워크스페이스에 열린 채팅 탭이 없습니다',
+            apiSummary: 'API 및 키 설정',
+            apiSummaryKeySaved: 'API 및 키 설정 (키 저장됨)',
+            apiNeedKeyNotice:
+              '아래 API 설정에 API 키를 입력하거나(OS 키체인에 암호화 저장) Ollama / LM Studio 같은 로컬 서버를 사용하세요.',
+            apiUrlLabel: 'OpenAI 호환 API 기본 URL',
+            apiKeyLabel: 'API 키 (OS 키체인 암호화 저장 · localhost는 비워둘 수 있음)',
+            apiKeyPlaceholderSet: '키 저장됨 — 새 키를 입력하면 교체됩니다',
+            apiKeyPlaceholderEmpty: 'sk-… (Ollama / LM Studio는 비워두세요)',
+            saveApi: '저장 및 모델 불러오기',
+            savingApi: '저장 중…',
+            clearKey: '키 지우기',
+            secAgo: '{n}초 전',
+            minAgo: '{n}분 전',
+            hourAgo: '{n}시간 전',
+            dayAgo: '{n}일 전'
+          }
+        }
+
+        var PRESETS = {
+          openai: { url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+          openrouter: { url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
+          ollama: { url: 'http://127.0.0.1:11434/v1', model: '' },
+          lmstudio: { url: 'http://127.0.0.1:1234/v1', model: '' }
+        }
+
+        function hostLocaleTag() {
+          return (window.orca && window.orca.locale) || navigator.language || 'en'
+        }
+
+        function resolveUiLocale(preferred) {
+          if (preferred && preferred !== 'auto' && STRINGS[preferred]) {
+            return preferred
+          }
+          var raw = String(hostLocaleTag()).trim().toLowerCase()
+          if (raw.indexOf('zh') === 0) {
+            if (raw.indexOf('tw') !== -1 || raw.indexOf('hk') !== -1 || raw.indexOf('hant') !== -1) {
+              return 'zh-TW'
+            }
+            return 'zh-CN'
+          }
+          if (raw.indexOf('ja') === 0) return 'ja'
+          if (raw.indexOf('ko') === 0) return 'ko'
+          return 'en'
+        }
+
+        var currentLocale = resolveUiLocale('auto')
+
+        function tr(key, vars) {
+          var dict = STRINGS[currentLocale] || STRINGS.en
+          var tmpl = dict[key] !== undefined ? dict[key] : STRINGS.en[key] || key
+          return String(tmpl).replace(/\{(\w+)\}/g, function (_, k) {
+            return vars && vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''
+          })
+        }
+
+        var headingTitle = document.getElementById('headingTitle')
+        var metaEl = document.getElementById('meta')
+        var refreshBtn = document.getElementById('refreshBtn')
+        var modelLabel = document.getElementById('modelLabel')
+        var modelSelect = document.getElementById('modelSelect')
+        var apiNotice = document.getElementById('apiNotice')
+        var renameActiveBtn = document.getElementById('renameActiveBtn')
+        var undoLastBtn = document.getElementById('undoLastBtn')
+        var activeTargetLabel = document.getElementById('activeTargetLabel')
+        var errorBanner = document.getElementById('errorBanner')
+        var focusedHeading = document.getElementById('focusedHeading')
+        var autoBtn = document.getElementById('autoBtn')
+        var focusedListEl = document.getElementById('focusedList')
+        var historySection = document.getElementById('historySection')
+        var historyHeading = document.getElementById('historyHeading')
+        var historyList = document.getElementById('historyList')
+        var moreSummary = document.getElementById('moreSummary')
+        var batchFocusedBtn = document.getElementById('batchFocusedBtn')
+        var batchAllBtn = document.getElementById('batchAllBtn')
+        var otherListEl = document.getElementById('otherList')
+        var apiBox = document.getElementById('apiBox')
+        var apiSummary = document.getElementById('apiSummary')
+        var apiUrlLabel = document.getElementById('apiUrlLabel')
+        var apiUrlInput = document.getElementById('apiUrlInput')
+        var apiKeyLabel = document.getElementById('apiKeyLabel')
+        var apiKeyInput = document.getElementById('apiKeyInput')
+        var saveApiBtn = document.getElementById('saveApiBtn')
+        var clearKeyBtn = document.getElementById('clearKeyBtn')
+
+        var snapshot = null
+        var renderedModelsKey = ''
+        var confirmAllArmed = false
+        var confirmAllTimer = null
+        var apiUrlDirty = false
+
+        function el(tag, className, text) {
+          var node = document.createElement(tag)
+          if (className) node.className = className
+          if (text !== undefined && text !== null) node.textContent = String(text)
+          return node
+        }
+
+        function fmtRelTime(ts) {
+          if (!ts) return ''
+          var diffSec = Math.max(0, Math.round((Date.now() - ts) / 1000))
+          if (diffSec < 60) return tr('secAgo', { n: diffSec })
+          if (diffSec < 3600) return tr('minAgo', { n: Math.floor(diffSec / 60) })
+          if (diffSec < 86400) return tr('hourAgo', { n: Math.floor(diffSec / 3600) })
+          return tr('dayAgo', { n: Math.floor(diffSec / 86400) })
+        }
+
+        function setError(msg) {
+          if (msg) {
+            errorBanner.hidden = false
+            errorBanner.textContent = msg
+          } else {
+            errorBanner.hidden = true
+            errorBanner.textContent = ''
+          }
+        }
+
+        function renderModels(models, currentModel) {
+          var list = Array.isArray(models) ? models : []
+          var key = list
+            .map(function (m) {
+              return m.id + '|' + m.label
+            })
+            .join('\n')
+          if (key !== renderedModelsKey) {
+            renderedModelsKey = key
+            modelSelect.textContent = ''
+            list.forEach(function (m) {
+              var opt = document.createElement('option')
+              opt.value = m.id
+              opt.textContent = m.label || m.id
+              modelSelect.appendChild(opt)
+            })
+          }
+          if (currentModel && modelSelect.value !== currentModel) {
+            modelSelect.value = currentModel
+          }
+        }
+
+        function renderTabCard(item, options) {
+          var showWorkspace = Boolean(options && options.showWorkspace)
+          var isPrimary = Boolean(options && options.isPrimary)
+          var batchRunning = Boolean(options && options.batchRunning)
+
+          var card = el('div', 'card')
+          var main = el('div', 'card-main')
+
+          var titleNode = el('div', 'card-title', item.title || tr('untitled'))
+          titleNode.title = item.title || ''
+          main.appendChild(titleNode)
+
+          var meta = el('div', 'card-meta')
+          meta.appendChild(el('span', 'dot ' + (item.state || 'done')))
+          if (isPrimary) {
+            meta.appendChild(el('span', 'badge badge-active', tr('currentBadge')))
+          }
+          meta.appendChild(el('span', 'badge', item.agent || item.kind))
+          if (showWorkspace && (item.repo || item.workspace)) {
+            meta.appendChild(el('span', '', [item.repo, item.workspace].filter(Boolean).join('/')))
+          }
+          if (item.updatedAt) {
+            meta.appendChild(el('span', '', fmtRelTime(item.updatedAt)))
+          }
+          main.appendChild(meta)
+          card.appendChild(main)
+
+          var actions = el('div', 'card-actions')
+          if (item.undoable && item.undoRecordId) {
+            var undoBtn = el('button', 'btn', tr('undoBtn'))
+            undoBtn.type = 'button'
+            undoBtn.title = tr('restoreTip', { title: item.undoOldTitle || '' })
+            undoBtn.disabled = Boolean(item.renaming || batchRunning)
+            undoBtn.addEventListener('click', function () {
+              undoBtn.disabled = true
+              window.orca.plugin
+                .request('session.undo', { renameId: item.undoRecordId }, { timeoutMs: 20000 })
+                .catch(function (err) {
+                  setError(err && err.message ? err.message : String(err))
+                })
+                .finally(function () {
+                  fetchState(false)
+                })
+            })
+            actions.appendChild(undoBtn)
+          }
+
+          var btn = el('button', 'btn', item.renaming ? tr('renamingBtn') : tr('renameBtn'))
+          btn.type = 'button'
+          btn.disabled = Boolean(item.renaming || batchRunning)
+          btn.addEventListener('click', function () {
+            btn.disabled = true
+            btn.textContent = tr('renamingBtn')
+            window.orca.plugin
+              .request(
+                'session.rename',
+                { sessionId: item.orcaSessionId, model: modelSelect.value || undefined },
+                { timeoutMs: 45000 }
+              )
+              .catch(function (err) {
+                setError(err && err.message ? err.message : String(err))
+              })
+              .finally(function () {
+                fetchState(false)
+              })
+          })
+          actions.appendChild(btn)
+          card.appendChild(actions)
+          return card
+        }
+
+        function render(data) {
+          snapshot = data
+          if (!data) return
+          var cfg = data.config || {}
+          currentLocale = resolveUiLocale(cfg.uiLanguage || 'auto')
+          document.documentElement.lang = currentLocale
+
+          headingTitle.textContent = tr('title')
+          document.title = tr('title')
+          refreshBtn.textContent = tr('refresh')
+          modelLabel.textContent = tr('model')
+          historyHeading.textContent = tr('recentRenames')
+          apiUrlLabel.textContent = tr('apiUrlLabel')
+          apiKeyLabel.textContent = tr('apiKeyLabel')
+          saveApiBtn.textContent = tr('saveApi')
+          clearKeyBtn.textContent = tr('clearKey')
+          apiSummary.textContent = data.hasApiKey ? tr('apiSummaryKeySaved') : tr('apiSummary')
+          apiKeyInput.placeholder = data.hasApiKey
+            ? tr('apiKeyPlaceholderSet')
+            : tr('apiKeyPlaceholderEmpty')
+          clearKeyBtn.hidden = !data.hasApiKey
+
+          if (!apiUrlDirty && cfg.apiBaseUrl) {
+            apiUrlInput.value = cfg.apiBaseUrl
+          }
+
+          if (data.apiNeedsKey) {
+            apiNotice.hidden = false
+            apiNotice.textContent = tr('apiNeedKeyNotice')
+            apiBox.open = true
+          } else {
+            apiNotice.hidden = true
+          }
+
+          var all = Array.isArray(data.sessions) ? data.sessions : []
+          var focused = all.filter(function (item) {
+            return item.inFocusedWorkspace
+          })
+          var others = all.filter(function (item) {
+            return !item.inFocusedWorkspace
+          })
+          var wsName = data.focusedWorkspaceName || tr('workspaceFallback')
+          metaEl.textContent = tr('workspaceSummary', {
+            ws: wsName,
+            focused: focused.length,
+            total: all.length
+          })
+
+          renderModels(data.availableModels, cfg.model || 'gpt-4o-mini')
+
+          var activeTab = data.activeTab || focused[0] || null
+          var activeBusy = Boolean(activeTab && activeTab.renaming) || Boolean(data.batchRunning)
+          renameActiveBtn.disabled = !activeTab || activeBusy
+          renameActiveBtn.textContent =
+            activeTab && activeTab.renaming ? tr('renamingActive') : tr('renameActive')
+          if (activeTab) {
+            activeTargetLabel.textContent = tr('activeTarget', {
+              title: activeTab.title || tr('untitled')
+            })
+            activeTargetLabel.title = activeTab.title || ''
+          } else {
+            activeTargetLabel.textContent = tr('noActiveTarget')
+          }
+
+          var latestUndo = data.latestUndoable || null
+          undoLastBtn.textContent = tr('undoLast')
+          undoLastBtn.disabled = !latestUndo || Boolean(data.batchRunning)
+          undoLastBtn.title = latestUndo
+            ? tr('undoLastTip', { newTitle: latestUndo.newTitle, oldTitle: latestUndo.oldTitle })
+            : tr('noUndoTip')
+
+          var autoOn = Boolean(cfg.autoRenameNewChats)
+          autoBtn.textContent = tr('autoToggle', { state: autoOn ? tr('on') : tr('off') })
+          autoBtn.className = 'btn btn-ghost' + (autoOn ? ' btn-on' : '')
+          autoBtn.title = tr('autoTip')
+
+          setError(data.lastError || '')
+
+          focusedHeading.textContent = tr('focusedTabs', { count: focused.length })
+          focusedListEl.textContent = ''
+          if (focused.length === 0) {
+            focusedListEl.appendChild(el('div', 'empty', tr('emptyFocused')))
+          } else {
+            focused.forEach(function (item, idx) {
+              focusedListEl.appendChild(
+                renderTabCard(item, {
+                  showWorkspace: false,
+                  isPrimary: idx === 0,
+                  batchRunning: data.batchRunning
+                })
+              )
+            })
+          }
+
+          var history = Array.isArray(data.recentRenames) ? data.recentRenames : []
+          historyList.textContent = ''
+          if (history.length === 0) {
+            historySection.hidden = true
+          } else {
+            historySection.hidden = false
+            history.slice(0, 8).forEach(function (rec) {
+              var row = el('div', 'history-row')
+              var main = el('div', 'history-main')
+
+              var newNode = el('div', 'history-new', rec.newTitle || tr('untitled'))
+              newNode.title = rec.newTitle || ''
+              main.appendChild(newNode)
+
+              var oldNode = el('div', 'history-old', rec.oldTitle || tr('untitled'))
+              oldNode.title = rec.oldTitle || ''
+              main.appendChild(oldNode)
+
+              var parts = [rec.mode === 'auto' ? tr('modeAuto') : tr('modeManual')]
+              if (rec.model) parts.push(rec.model)
+              if (rec.at) parts.push(fmtRelTime(rec.at))
+              main.appendChild(el('div', 'history-meta', parts.join(' · ')))
+              row.appendChild(main)
+
+              if (rec.undone) {
+                row.appendChild(el('span', 'undone-tag', tr('undone')))
+              } else if (rec.oldTitle && rec.id) {
+                var uBtn = el('button', 'btn btn-ghost', tr('undoBtn'))
+                uBtn.type = 'button'
+                uBtn.disabled = Boolean(data.batchRunning)
+                uBtn.addEventListener('click', function () {
+                  uBtn.disabled = true
+                  window.orca.plugin
+                    .request('session.undo', { renameId: rec.id }, { timeoutMs: 20000 })
+                    .catch(function (err) {
+                      setError(err && err.message ? err.message : String(err))
+                    })
+                    .finally(function () {
+                      fetchState(false)
+                    })
+                })
+                row.appendChild(uBtn)
+              }
+              historyList.appendChild(row)
+            })
+          }
+
+          moreSummary.textContent = tr('moreSummary', { count: others.length })
+          batchFocusedBtn.disabled = focused.length === 0 || Boolean(data.batchRunning)
+          batchFocusedBtn.textContent = data.batchRunning
+            ? tr('batchRunning')
+            : tr('batchFocused', { count: focused.length })
+          batchAllBtn.disabled = all.length === 0 || Boolean(data.batchRunning)
+          if (!confirmAllArmed) {
+            batchAllBtn.className = 'btn'
+            batchAllBtn.textContent = tr('batchAll', { count: all.length })
+          }
+
+          otherListEl.textContent = ''
+          if (others.length === 0) {
+            otherListEl.appendChild(el('div', 'empty', tr('emptyOther')))
+          } else {
+            others.forEach(function (item) {
+              otherListEl.appendChild(
+                renderTabCard(item, {
+                  showWorkspace: true,
+                  isPrimary: false,
+                  batchRunning: data.batchRunning
+                })
+              )
+            })
+          }
+        }
+
+        function fetchState(force) {
+          refreshBtn.disabled = true
+          var method = force ? 'state.refresh' : 'state.get'
+          window.orca.plugin
+            .request(method, { locale: hostLocaleTag() }, { timeoutMs: 15000 })
+            .then(render, function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+            .finally(function () {
+              refreshBtn.disabled = false
+            })
+        }
+
+        refreshBtn.addEventListener('click', function () {
+          fetchState(true)
+        })
+
+        modelSelect.addEventListener('change', function () {
+          var selected = modelSelect.value
+          if (!selected) return
+          modelSelect.disabled = true
+          window.orca.plugin
+            .request('settings.setModel', { model: selected }, { timeoutMs: 10000 })
+            .catch(function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+            .finally(function () {
+              modelSelect.disabled = false
+              fetchState(false)
+            })
+        })
+
+        renameActiveBtn.addEventListener('click', function () {
+          renameActiveBtn.disabled = true
+          renameActiveBtn.textContent = tr('renamingActive')
+          window.orca.plugin
+            .request(
+              'session.renameActive',
+              { model: modelSelect.value || undefined },
+              { timeoutMs: 45000 }
+            )
+            .catch(function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+            .finally(function () {
+              fetchState(false)
+            })
+        })
+
+        undoLastBtn.addEventListener('click', function () {
+          undoLastBtn.disabled = true
+          window.orca.plugin
+            .request('session.undo', {}, { timeoutMs: 20000 })
+            .catch(function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+            .finally(function () {
+              fetchState(false)
+            })
+        })
+
+        autoBtn.addEventListener('click', function () {
+          autoBtn.disabled = true
+          window.orca.plugin
+            .request('settings.toggleAuto', undefined, { timeoutMs: 10000 })
+            .finally(function () {
+              autoBtn.disabled = false
+              fetchState(false)
+            })
+        })
+
+        batchFocusedBtn.addEventListener('click', function () {
+          window.orca.plugin
+            .request(
+              'workspace.renameAll',
+              { scope: 'focused', onlyRaw: false, model: modelSelect.value || undefined },
+              { timeoutMs: 120000 }
+            )
+            .catch(function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+        })
+
+        batchAllBtn.addEventListener('click', function () {
+          if (!confirmAllArmed) {
+            confirmAllArmed = true
+            batchAllBtn.className = 'btn btn-warn'
+            batchAllBtn.textContent = tr('batchAllConfirm')
+            clearTimeout(confirmAllTimer)
+            confirmAllTimer = setTimeout(function () {
+              confirmAllArmed = false
+              render(snapshot)
+            }, 5000)
+            return
+          }
+          confirmAllArmed = false
+          clearTimeout(confirmAllTimer)
+          window.orca.plugin
+            .request(
+              'workspace.renameAll',
+              { scope: 'all', onlyRaw: false, model: modelSelect.value || undefined },
+              { timeoutMs: 180000 }
+            )
+            .catch(function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+        })
+
+        apiUrlInput.addEventListener('input', function () {
+          apiUrlDirty = true
+        })
+
+        document.querySelectorAll('[data-preset]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var preset = PRESETS[btn.getAttribute('data-preset')]
+            if (!preset) return
+            apiUrlInput.value = preset.url
+            apiUrlDirty = true
+            saveApiBtn.disabled = true
+            saveApiBtn.textContent = tr('savingApi')
+            window.orca.plugin
+              .request(
+                'settings.setApiConfig',
+                { apiBaseUrl: preset.url, model: preset.model || undefined },
+                { timeoutMs: 15000 }
+              )
+              .then(function (next) {
+                apiUrlDirty = false
+                render(next)
+              })
+              .catch(function (err) {
+                setError(err && err.message ? err.message : String(err))
+              })
+              .finally(function () {
+                saveApiBtn.disabled = false
+                saveApiBtn.textContent = tr('saveApi')
+              })
+          })
+        })
+
+        saveApiBtn.addEventListener('click', function () {
+          var url = apiUrlInput.value.trim()
+          var key = apiKeyInput.value.trim()
+          saveApiBtn.disabled = true
+          saveApiBtn.textContent = tr('savingApi')
+          window.orca.plugin
+            .request(
+              'settings.setApiConfig',
+              { apiBaseUrl: url || undefined, apiKey: key || undefined },
+              { timeoutMs: 15000 }
+            )
+            .then(function (next) {
+              apiUrlDirty = false
+              apiKeyInput.value = ''
+              render(next)
+            })
+            .catch(function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+            .finally(function () {
+              saveApiBtn.disabled = false
+              saveApiBtn.textContent = tr('saveApi')
+            })
+        })
+
+        clearKeyBtn.addEventListener('click', function () {
+          clearKeyBtn.disabled = true
+          window.orca.plugin
+            .request('settings.setApiConfig', { clearApiKey: true }, { timeoutMs: 10000 })
+            .then(render)
+            .catch(function (err) {
+              setError(err && err.message ? err.message : String(err))
+            })
+            .finally(function () {
+              clearKeyBtn.disabled = false
+            })
+        })
+
+        window.orca.plugin.on('state.updated', function (data) {
+          render(data)
+        })
+
+        fetchState(true)
+      })()
+    </script>
+  </body>
+</html>

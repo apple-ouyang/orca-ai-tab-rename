@@ -1,0 +1,169 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "ai-tab-rename",
+  "name": "AI Tab Rename",
+  "version": "1.0.0",
+  "description": "Auto-name new Orca chat tabs on their first message, manually retitle any tab from its conversation, switch models live, and undo renames.",
+  "author": {
+    "name": "apple-ouyang",
+    "url": "https://github.com/apple-ouyang"
+  },
+  "repository": "https://github.com/apple-ouyang/orca-ai-tab-rename",
+  "homepage": "https://github.com/apple-ouyang/orca-ai-tab-rename",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "AI Tab Rename sidebar panel for Orca with model selector, active tab rename, undo history, and workspace tab list"
+  },
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "pluginApi": 1,
+  "main": "index.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "ai-tab-rename-panel",
+        "title": "AI Titles",
+        "icon": "edit",
+        "entry": "panel/index.html"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "ai-tab-rename-status",
+        "text": "AI Title",
+        "icon": "edit",
+        "tone": "neutral",
+        "tooltip": "Rename active tab with AI",
+        "command": "renameActive"
+      }
+    ],
+    "commands": [
+      {
+        "id": "renameActive",
+        "title": "AI Rename Active Tab",
+        "when": "workspace"
+      },
+      {
+        "id": "undoLast",
+        "title": "Undo Last AI Tab Rename",
+        "when": "global"
+      },
+      {
+        "id": "renameWorkspaceAll",
+        "title": "AI Rename All Tabs in Workspace",
+        "when": "workspace"
+      },
+      {
+        "id": "toggleAutoTitle",
+        "title": "Toggle First-Message Auto-Title",
+        "when": "global"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "renameActive",
+        "key": "Mod+Shift+Alt+R",
+        "when": "workspace"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "uiLanguage",
+        "title": "Interface language",
+        "description": "Language for the sidebar panel and notifications. Follow Orca uses Orca's UI locale automatically.",
+        "type": "string",
+        "default": "auto",
+        "enum": [
+          "auto",
+          "en",
+          "zh-CN",
+          "zh-TW",
+          "ja",
+          "ko"
+        ],
+        "enumLabels": [
+          "Follow Orca",
+          "English",
+          "简体中文",
+          "繁體中文",
+          "日本語",
+          "한국어"
+        ]
+      },
+      {
+        "key": "autoRenameNewChats",
+        "title": "Auto-title new chats on first message",
+        "description": "Automatically replace raw first-prompt tab titles once when a new chat starts. Never touches multi-turn or manually renamed tabs.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "apiBaseUrl",
+        "title": "OpenAI-compatible API Base URL",
+        "description": "Base URL for /chat/completions and /models (e.g. https://api.openai.com/v1, https://openrouter.ai/api/v1, http://127.0.0.1:11434/v1 for Ollama).",
+        "type": "string",
+        "default": "https://api.openai.com/v1",
+        "placeholder": "https://api.openai.com/v1"
+      },
+      {
+        "key": "model",
+        "title": "Model ID",
+        "description": "Fast low-cost model ID available on your configured API endpoint.",
+        "type": "string",
+        "default": "gpt-4o-mini",
+        "placeholder": "gpt-4o-mini"
+      },
+      {
+        "key": "maxCjkWidth",
+        "title": "Max title width (CJK units)",
+        "description": "Maximum tab title width measured in CJK character units (1 CJK char = 1, 1 ASCII char = 0.5; 14 fits ~14 CJK chars or ~28 Latin chars).",
+        "type": "integer",
+        "default": 14,
+        "minimum": 6,
+        "maximum": 32
+      },
+      {
+        "key": "timeoutSeconds",
+        "title": "Generation timeout (seconds)",
+        "description": "Timeout for a single title generation request.",
+        "type": "integer",
+        "default": 25,
+        "minimum": 5,
+        "maximum": 120
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "notifications:show"
+    }
+  ]
+}
